@@ -87,10 +87,17 @@ const D = {"hours":24,"labels":["Mon 18 Oct 15:00 UTC  \u00b7  hour 0 of 24","Mo
   }
 
   const maps = [], overlays = [], zoneLayers = [], titles = [];
-  D.maps.forEach((m, i) => {
+  // Every box goes in before any map is made. A map measures its box when it
+  // is made, and the first box filled the whole row until the second arrived:
+  // the first map kept a view centred for twice its width, off to one side.
+  const divs = D.maps.map(() => {
     const div = document.createElement("div");
     div.className = "map";
     document.getElementById("maps").appendChild(div);
+    return div;
+  });
+  D.maps.forEach((m, i) => {
+    const div = divs[i];
     // Whole zoom levels: at fractional ones the browser scales the tiles and
     // leaves hairline gaps between them.
     const map = L.map(div, { preferCanvas: true, zoomSnap: 1, scrollWheelZoom: false });
@@ -119,6 +126,14 @@ const D = {"hours":24,"labels":["Mon 18 Oct 15:00 UTC  \u00b7  hour 0 of 24","Mo
     maps.forEach((b, j) => { if (j !== i) b.setView(a.getCenter(), a.getZoom(), { animate: false }); });
     syncing = false;
   }));
+
+  // A box can still change size later (the frame around the player settling,
+  // a scrollbar). Leaflet only listens for window resizes, so tell it; each map
+  // keeps its centre, and the two stay together.
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => maps.forEach((mp) => mp.invalidateSize({ animate: false })));
+    divs.forEach((d) => ro.observe(d));
+  }
 
   // Legend: the colour scale, the outline, the zone tiers.
   const lg = document.getElementById("legend");
